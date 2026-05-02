@@ -1,0 +1,9 @@
+<!DOCTYPE html><html><body>
+<div id="s">Connecting...</div>
+<script>
+var ws = new WebSocket('ws://' + location.host);
+ws.onopen = function() { document.getElementById('s').textContent = 'OPEN at ' + new Date().toISOString(); };
+ws.onclose = function(e) { document.getElementById('s').textContent = 'CLOSED code=' + e.code + ' at ' + new Date().toISOString(); setTimeout(function(){ location.reload(); }, 3000); };
+ws.onerror = function() { document.getElementById('s').textContent = 'ERROR'; };
+</script>
+</body></html>

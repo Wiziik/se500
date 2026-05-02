@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>SE-500 Remote</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1a1a18;--surface:#252520;--surface2:#2e2e28;--surface3:#3a3a32;
+  --border:#4a4a3e;--border-hi:#5e5e50;
+  --text:#d4d0b8;--text-dim:#a09c84;--text-muted:#706c58;
+  --red:#e03030;--take-red:#d01818;--take-glow:#d0181870;
+  --green:#30d060;--green-glow:#30d06040;
+  --amber:#e8a020;--amber-glow:#e8a02040;
+  --cyan:#30c0a0;--cyan-glow:#30c0a040;
+  --crt-green:#40ff80;--crt-amber:#ffc040;
+  --bezel-lo:#1e1e1a;--led-on:#40ff80;--led-off:#1a3020;
+}
+html{font-size:16px}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'Chakra Petch',sans-serif;
+  min-height:100vh;min-height:100dvh;
+  overflow-x:hidden;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+
+/* Header */
+.phone-header{
+  padding:12px 16px;
+  background:linear-gradient(180deg,#333328,#28281f);
+  border-bottom:3px solid #3c3c34;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:10;
+}
+.phone-logo{font-family:'VT323',monospace;font-size:1.4rem;color:var(--crt-green);letter-spacing:2px;text-shadow:0 0 8px #40ff8060}
+.phone-logo span{color:var(--crt-amber);text-shadow:0 0 8px #ffc04060}
+.conn-status{display:flex;align-items:center;gap:6px;font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:var(--text-muted)}
+.conn-dot{width:8px;height:8px;border-radius:50%;background:var(--led-off);border:1px solid #0a0a08}
+.conn-dot.on{background:var(--led-on);box-shadow:0 0 6px var(--green-glow)}
+
+/* Section labels */
+.section-label{
+  padding:8px 16px 4px;font-family:'Share Tech Mono',monospace;font-size:0.65rem;
+  text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);
+}
+
+/* Preset grid */
+.preset-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);
+  gap:8px;padding:8px 16px;
+}
+.p-btn{
+  padding:18px 10px;border:2px outset #555548;
+  background:linear-gradient(180deg,#404034,#2e2e26);
+  cursor:pointer;text-align:center;
+  transition:all 0.08s;position:relative;
+  -webkit-tap-highlight-color:transparent;
+  min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.p-btn:active{border-style:inset;transform:translateY(1px)}
+.p-btn.active{border-color:var(--crt-green);box-shadow:0 0 14px #40ff8030}
+.p-btn .p-num{position:absolute;top:4px;left:8px;font-family:'Share Tech Mono',monospace;font-size:0.6rem;color:var(--text-muted)}
+.p-btn .p-name{font-family:'VT323',monospace;font-size:1.3rem;color:var(--crt-green);text-shadow:0 0 4px #40ff8030}
+.p-btn .p-info{font-family:'Share Tech Mono',monospace;font-size:0.58rem;color:var(--text-muted);margin-top:2px}
+.p-btn.empty .p-name{color:var(--text-muted);font-size:1rem}
+
+/* Stop button */
+.stop-row{padding:4px 16px 8px}
+.stop-btn{
+  width:100%;padding:12px;border:2px outset #555548;
+  background:linear-gradient(180deg,#402020,#301818);
+  font-family:'VT323',monospace;font-size:1.2rem;
+  color:var(--red);text-shadow:0 0 6px #e0303040;
+  letter-spacing:3px;text-transform:uppercase;
+  cursor:pointer;transition:all 0.08s;
+}
+.stop-btn:active{border-style:inset;transform:translateY(1px)}
+
+/* Transition grid */
+.trans-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:6px;padding:8px 16px;
+}
+.t-btn-phone{
+  padding:16px 4px;border:2px outset #555548;
+  background:linear-gradient(180deg,#404034,#2e2e26);
+  cursor:pointer;text-align:center;
+  font-family:'Chakra Petch',sans-serif;font-size:0.82rem;font-weight:700;
+  color:var(--text);transition:all 0.08s;
+  -webkit-tap-highlight-color:transparent;
+}
+.t-btn-phone:active{border-style:inset;transform:translateY(1px)}
+.t-btn-phone.flash{animation:flash 0.2s}
+.t-btn-phone[data-c="amber"]{border-bottom:3px solid var(--amber)}
+.t-btn-phone[data-c="red"]{border-bottom:3px solid var(--take-red);color:var(--red);font-size:1rem;text-shadow:0 0 6px #e0303040}
+.t-btn-phone[data-c="cyan"]{border-bottom:3px solid var(--cyan)}
+.t-btn-phone[data-c="green"]{border-bottom:3px solid var(--green)}
+@keyframes flash{0%{filter:brightness(1)}25%{filter:brightness(1.8)}100%{filter:brightness(1)}}
+
+/* Source row */
+.src-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:6px;padding:8px 16px 16px;
+}
+.src-btn{
+  padding:14px 4px;border:2px outset #555548;
+  background:linear-gradient(180deg,#404034,#2e2e26);
+  cursor:pointer;text-align:center;
+  font-family:'VT323',monospace;font-size:1.2rem;
+  color:var(--cyan);text-shadow:0 0 4px var(--cyan-glow);
+  transition:all 0.08s;border-bottom:3px solid var(--cyan);
+}
+.src-btn:active{border-style:inset;transform:translateY(1px)}
+.src-btn.flash{animation:flash 0.2s}
+
+/* Toast */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:8px 20px;background:linear-gradient(180deg,#3a3a30,#2a2a24);border:2px outset #555548;color:var(--crt-green);font-family:'VT323',monospace;font-size:1rem;text-shadow:0 0 4px #40ff8040;opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:999}
+.toast.show{opacity:1}
+
+/* Disconnected overlay */
+.dc-overlay{
+  position:fixed;inset:0;background:#1a1a18ee;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:100;gap:16px;
+}
+.dc-overlay.hidden{display:none}
+.dc-text{font-family:'VT323',monospace;font-size:1.4rem;color:var(--crt-amber);text-shadow:0 0 8px #ffc04040;text-align:center;padding:0 20px;line-height:1.5}
+.dc-sub{font-family:'Share Tech Mono',monospace;font-size:0.75rem;color:var(--text-muted);text-align:center;padding:0 20px;line-height:1.6}
+.dc-pulse{width:12px;height:12px;border-radius:50%;background:var(--crt-amber);animation:dcPulse 1.5s ease infinite}
+@keyframes dcPulse{0%,100%{opacity:0.3;transform:scale(0.8)}50%{opacity:1;transform:scale(1.2)}}
+</style>
+</head>
+<body>
+
+<div class="dc-overlay" id="dcOverlay">
+  <div class="dc-pulse"></div>
+  <div class="dc-text">Connecting to SE-500 Server...</div>
+  <div class="dc-sub">Make sure the Node.js server is running (node server.js) and the controller page is open at the same server address.</div>
+</div>
+
+<div class="phone-header">
+  <div class="phone-logo">SE-500 <span>Remote</span></div>
+  <div class="conn-status"><div class="conn-dot" id="connDot"></div><span id="connText">Offline</span></div>
+</div>
+
+<div class="section-label">Presets — tap to load &amp; play</div>
+<div class="preset-grid" id="presetGrid"></div>
+<div class="stop-row"><button class="stop-btn" id="stopBtn">&#9632; Stop Sequencer</button></div>
+
+<div class="section-label">Sources</div>
+<div class="src-grid" id="srcGrid"></div>
+
+<div class="section-label">Transitions</div>
+<div class="trans-grid" id="transGrid"></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let ws=null,connected=false;
+let state={presets:new Array(8).fill(null),activePreset:-1,seqPlaying:false,transitions:[]};
+
+const SOURCES=[
+  {note:72,label:'SRC A'},{note:74,label:'SRC B'},
+  {note:76,label:'SRC C'},{note:77,label:'SRC D'},
+];
+const TRANSITIONS=[
+  {note:71,label:'TAKE',color:'red'},
+  {note:48,label:'Fade',color:'amber'},
+  {note:49,label:'Wipe 1',color:'amber'},{note:50,label:'Wipe 2',color:'amber'},
+  {note:51,label:'Wipe 3',color:'amber'},{note:52,label:'Wipe 4',color:'amber'},
+  {note:53,label:'Wipe 5',color:'amber'},{note:54,label:'Wipe 6',color:'amber'},
+  {note:69,label:'Preview',color:'green'},{note:68,label:'Freeze',color:'green'},
+];
+
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1500)}
+
+function wsSend(obj){if(ws&&ws.readyState===1)ws.send(JSON.stringify(obj))}
+
+function wsConnect(){
+  const proto=location.protocol==='https:'?'wss:':'ws:';
+  ws=new WebSocket(proto+'//'+location.host);
+
+  ws.onopen=()=>{
+    wsSend({type:'phone-hello'});
+    wsSend({type:'request-state'});
+  };
+
+  ws.onmessage=ev=>{
+    let msg;try{msg=JSON.parse(ev.data)}catch(e){return}
+    if(msg.type==='state'){
+      if(!connected){
+        connected=true;
+        document.getElementById('dcOverlay').classList.add('hidden');
+        document.getElementById('connDot').classList.add('on');
+        document.getElementById('connText').textContent='Connected';
+      }
+      state=msg;
+      renderPresets();
+    }
+  };
+
+  ws.onclose=()=>{
+    connected=false;
+    document.getElementById('dcOverlay').classList.remove('hidden');
+    document.getElementById('connDot').classList.remove('on');
+    document.getElementById('connText').textContent='Offline';
+    setTimeout(wsConnect,3000);
+  };
+
+  ws.onerror=()=>{ws.close()};
+}
+
+function renderPresets(){
+  const g=document.getElementById('presetGrid');g.innerHTML='';
+  for(let i=0;i<8;i++){
+    const p=state.presets[i];
+    const btn=document.createElement('button');
+    const isActive=i===state.activePreset&&state.seqPlaying;
+    btn.className='p-btn'+(p?'':' empty')+(isActive?' active':'');
+    btn.innerHTML='<span class="p-num">'+(i+1)+'</span><span class="p-name">'+(p?p.name:'—')+'</span>'+(p?'<span class="p-info">'+p.steps+' steps</span>':'');
+    btn.addEventListener('click',()=>{
+      if(!p){showToast('Empty slot');return}
+      wsSend({type:'load-preset',index:i});
+      showToast('Loading: '+(p?p.name:'?'));
+    });
+    g.appendChild(btn);
+  }
+}
+
+// Sources
+const sg=document.getElementById('srcGrid');
+SOURCES.forEach(s=>{
+  const btn=document.createElement('button');btn.className='src-btn';
+  btn.textContent=s.label;
+  btn.addEventListener('click',()=>{
+    wsSend({type:'fire-command',noteNum:s.note});
+    btn.classList.remove('flash');void btn.offsetWidth;btn.classList.add('flash');
+    setTimeout(()=>btn.classList.remove('flash'),200);
+  });
+  sg.appendChild(btn);
+});
+
+// Transitions
+const tg=document.getElementById('transGrid');
+TRANSITIONS.forEach(t=>{
+  const btn=document.createElement('button');btn.className='t-btn-phone';btn.dataset.c=t.color;
+  btn.textContent=t.label;
+  btn.addEventListener('click',()=>{
+    wsSend({type:'fire-command',noteNum:t.note});
+    btn.classList.remove('flash');void btn.offsetWidth;btn.classList.add('flash');
+    setTimeout(()=>btn.classList.remove('flash'),200);
+  });
+  tg.appendChild(btn);
+});
+
+// Stop
+document.getElementById('stopBtn').addEventListener('click',()=>{
+  wsSend({type:'stop-seq'});
+  showToast('Sequencer stopped');
+});
+
+renderPresets();
+
+// Periodic heartbeat
+setInterval(()=>{if(connected)wsSend({type:'request-state'})},5000);
+
+wsConnect();
+</script>
+</body>
+</html>

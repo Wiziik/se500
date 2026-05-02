@@ -1,0 +1,100 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = 8080;
+const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript', '.json': 'application/json' };
+
+const clients = new Set();
+let lastState = null;
+
+const server = http.createServer((req, res) => {
+  let url = req.url.split('?')[0];
+  if (url === '/') url = '/se500-midi-controller.html';
+  const fullPath = path.join(__dirname, url);
+  fs.readFile(fullPath, (err, data) => {
+    if (err) { res.writeHead(404); res.end('Not found'); return; }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(fullPath)] || 'text/plain', 'Cache-Control': 'no-cache' });
+    res.end(data);
+  });
+});
+
+server.on('upgrade', (req, socket) => {
+  const key = req.headers['sec-websocket-key'];
+  if (!key) { socket.destroy(); return; }
+
+  const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-5AB5DF11AD85').digest('base64');
+  
+  const headers = [
+    'HTTP/1.1 101 Switching Protocols',
+    'Upgrade: websocket',
+    'Connection: Upgrade',
+    'Sec-WebSocket-Accept: ' + accept,
+    '', ''
+  ].join('\r\n');
+
+  socket.write(headers);
+
+  const client = { socket, from: req.socket.remoteAddress };
+  clients.add(client);
+  console.log('[WS] Open: ' + client.from + ' (' + clients.size + ' total)');
+
+  let buffer = Buffer.alloc(0);
+  socket.on('data', chunk => {
+    buffer = Buffer.concat([buffer, chunk]);
+    while (buffer.length >= 2) {
+      const b0 = buffer[0], b1 = buffer[1];
+      const opcode = b0 & 0x0f;
+      const masked = !!(b1 & 0x80);
+      let length = b1 & 0x7f;
+      let offset = 2;
+
+      if (length === 126) { if (buffer.length < 4) return; length = buffer.readUInt16BE(2); offset = 4; }
+      else if (length === 127) { if (buffer.length < 10) return; length = Number(buffer.readBigUInt64BE(2)); offset = 10; }
+
+      const total = offset + (masked ? 4 : 0) + length;
+      if (buffer.length < total) return;
+
+      let payload = buffer.slice(offset + (masked ? 4 : 0), total);
+      if (masked) {
+        const mask = buffer.slice(offset, offset + 4);
+        payload = Buffer.from(payload); // copy
+        for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i % 4];
+      }
+
+      buffer = buffer.slice(total);
+
+      if (opcode === 0x08) { socket.end(); return; }
+      if (opcode === 0x09) { // Ping -> Pong
+        const pong = Buffer.alloc(2 + payload.length);
+        pong[0] = 0x8a; pong[1] = payload.length;
+        payload.copy(pong, 2);
+        socket.write(pong);
+        continue;
+      }
+      if (opcode === 0x01) {
+        const text = payload.toString(); console.log("[WS] Msg from " + client.from + ": " + text.substring(0,50));
+        if (text.includes('"type":"state"')) lastState = text;
+        if (text.includes('"phone-hello"') || text.includes('"request-state"')) {
+          send(socket, lastState || JSON.stringify({type:'state', presets:new Array(8).fill(null), activePreset:-1, seqPlaying:false, transitions:[]}));
+        }
+        for (const c of clients) { if (c.socket !== socket) send(c.socket, text); }
+      }
+    }
+  });
+
+  socket.on('close', () => { clients.delete(client); console.log('[WS] Close: ' + client.from); });
+  socket.on('error', () => { socket.destroy(); });
+});
+
+function send(s, data) {
+  const p = Buffer.from(data);
+  let h;
+  if (p.length < 126) { h = Buffer.alloc(2); h[0] = 0x81; h[1] = p.length; }
+  else if (p.length < 65536) { h = Buffer.alloc(4); h[0] = 0x81; h[1] = 126; h.writeUInt16BE(p.length, 2); }
+  else { h = Buffer.alloc(10); h[0] = 0x81; h[1] = 127; h.writeBigUInt64BE(BigInt(p.length), 2); }
+  try { s.write(Buffer.concat([h, p])); } catch(e) {}
+}
+
+server.listen(PORT, '0.0.0.0', () => { console.log('SE-500 Server running on port ' + PORT); });

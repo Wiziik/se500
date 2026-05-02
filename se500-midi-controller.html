@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SE-500 MIDI Controller</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1a1a18;--surface:#252520;--surface2:#2e2e28;--surface3:#3a3a32;
+  --border:#4a4a3e;--border-hi:#5e5e50;
+  --text:#d4d0b8;--text-dim:#a09c84;--text-muted:#706c58;
+  --red:#e03030;--red-glow:#e0303050;
+  --green:#30d060;--green-glow:#30d06040;
+  --amber:#e8a020;--amber-glow:#e8a02040;
+  --blue:#4090d0;--blue-glow:#4090d040;
+  --cyan:#30c0a0;--cyan-glow:#30c0a040;
+  --purple:#9060c0;--purple-glow:#9060c040;
+  --pink:#c04080;--pink-glow:#c0408040;
+  --take-red:#d01818;--take-glow:#d0181870;
+  --crt-green:#40ff80;--crt-amber:#ffc040;
+  --bezel:#3c3c34;--bezel-hi:#585848;--bezel-lo:#1e1e1a;
+  --led-on:#40ff80;--led-off:#1a3020;
+}
+html{font-size:14px}
+body{background:var(--bg);color:var(--text);font-family:'Chakra Petch',sans-serif;min-height:100vh;overflow-x:hidden;
+  background-image:radial-gradient(ellipse at 50% 0%,#2a2a2210 0%,transparent 60%),repeating-linear-gradient(90deg,transparent,transparent 2px,#00000008 2px,#00000008 4px)}
+
+/* ── HEADER ── */
+.header{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;background:linear-gradient(180deg,#333328,#28281f);border-bottom:3px solid var(--bezel);box-shadow:inset 0 1px 0 var(--bezel-hi),0 2px 8px #00000060;flex-wrap:wrap;gap:8px}
+.header-left{display:flex;align-items:center;gap:14px}
+.logo{font-family:'VT323',monospace;font-size:1.6rem;color:var(--crt-green);letter-spacing:2px;text-shadow:0 0 8px #40ff8060,0 0 20px #40ff8020}
+.logo span{color:var(--crt-amber);text-shadow:0 0 8px #ffc04060}
+.status-pill{display:flex;align-items:center;gap:6px;padding:4px 10px;background:var(--bezel-lo);border:2px inset #3a3a30;font-size:0.78rem;color:var(--text-dim);font-family:'Share Tech Mono',monospace}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--led-off);flex-shrink:0;border:1px solid #0a0a08}
+.status-dot.connected{background:var(--led-on);box-shadow:0 0 6px var(--green-glow),0 0 12px #40ff8030}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ctrl-group{display:flex;align-items:center;gap:5px}
+.ctrl-label{font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-family:'Share Tech Mono',monospace}
+select{background:var(--bezel-lo);color:var(--crt-green);border:2px inset #3a3a30;padding:4px 6px;font-size:0.78rem;font-family:'Share Tech Mono',monospace;cursor:pointer;outline:none;max-width:220px;text-shadow:0 0 4px #40ff8040}
+select:focus{border-color:var(--crt-green)}
+select option{background:#1a1a18;color:var(--crt-green)}
+.action-btn{background:linear-gradient(180deg,#444438,#333328);color:var(--crt-amber);border:2px outset #555548;padding:4px 10px;font-size:0.72rem;cursor:pointer;font-family:'Share Tech Mono',monospace;transition:all 0.1s;white-space:nowrap;text-shadow:0 0 4px #ffc04040;letter-spacing:0.5px}
+.action-btn:hover{background:linear-gradient(180deg,#555548,#444438);color:#ffe080}
+.action-btn:active{border-style:inset;transform:translateY(1px)}
+.action-btn:disabled{opacity:0.3;cursor:not-allowed}
+
+/* ── TABS ── */
+.tab-bar{display:flex;background:linear-gradient(180deg,#2a2a24,#222220);border-bottom:2px solid var(--bezel)}
+.tab-btn{padding:10px 24px;border:none;border-bottom:3px solid transparent;background:none;color:var(--text-muted);font-family:'VT323',monospace;font-size:1.15rem;letter-spacing:2px;cursor:pointer;text-transform:uppercase;transition:all 0.12s}
+.tab-btn:hover{color:var(--text-dim);background:#2e2e2840}
+.tab-btn.active{color:var(--crt-green);border-bottom-color:var(--crt-green);text-shadow:0 0 8px #40ff8040}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* ── ERROR ── */
+.error-banner{padding:40px 24px;text-align:center;background:var(--bg)}
+.error-banner h2{color:var(--red);font-size:1.4rem;margin-bottom:8px;font-family:'VT323',monospace;letter-spacing:2px}
+.error-banner p{color:var(--text-dim);max-width:500px;margin:0 auto;line-height:1.6}
+
+/* ── DIAG ── */
+.diag-panel{margin:12px 20px;padding:12px;background:linear-gradient(180deg,#2a2a24,#222220);border:2px outset #444438;box-shadow:inset 0 1px 0 #3a3a3040}
+.diag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px}
+.diag-item{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;background:var(--bezel-lo);border:1px inset #2a2a24;font-size:0.76rem}
+.diag-item .label{color:var(--text-dim);font-family:'Share Tech Mono',monospace}
+.diag-item .value{font-family:'VT323',monospace;font-size:0.9rem}
+.diag-item .value.ok{color:var(--crt-green);text-shadow:0 0 4px #40ff8040}
+.diag-item .value.warn{color:var(--crt-amber);text-shadow:0 0 4px #ffc04040}
+.diag-item .value.fail{color:var(--red);text-shadow:0 0 4px #e0303040}
+.diag-actions{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.diag-log{margin-top:8px;padding:8px;background:#0a0c08;border:2px inset #2a2a24;font-family:'VT323',monospace;font-size:0.95rem;color:var(--crt-green);text-shadow:0 0 3px #40ff8030;max-height:130px;overflow-y:auto;white-space:pre-wrap;line-height:1.4}
+details>summary{cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1.5px;padding:4px 0}
+details>summary:hover{color:var(--crt-amber)}
+
+/* ── SEQUENCER ── */
+.seq-panel{margin:0 20px 4px;padding:14px;background:linear-gradient(180deg,#2a2a24,#222220);border:2px outset #444438;box-shadow:inset 0 1px 0 #3a3a3040}
+.seq-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+.seq-title{font-family:'VT323',monospace;font-size:1.2rem;text-transform:uppercase;letter-spacing:3px;color:var(--crt-green);text-shadow:0 0 8px #40ff8040}
+.seq-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seq-controls input[type=number]{width:62px;background:#0a0c08;color:var(--crt-green);border:2px inset #2a2a24;padding:4px 5px;font-size:0.9rem;font-family:'VT323',monospace;text-align:center;outline:none;-moz-appearance:textfield;text-shadow:0 0 4px #40ff8040}
+.seq-controls input:focus{border-color:var(--crt-green)}
+.seq-controls input::-webkit-inner-spin-button{-webkit-appearance:none}
+.seq-transport{display:flex;gap:5px}
+.t-btn{width:36px;height:36px;border:2px outset #555548;background:linear-gradient(180deg,#444438,#333328);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;transition:all 0.1s}
+.t-btn:hover{background:linear-gradient(180deg,#555548,#444438)}
+.t-btn:active{border-style:inset;transform:translateY(1px)}
+.t-btn.playing{background:linear-gradient(180deg,#206030,#184020);color:var(--crt-green);border-color:#40ff8060;text-shadow:0 0 6px #40ff8060}
+.seq-steps{display:flex;gap:4px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:thin}
+.seq-steps::-webkit-scrollbar{height:5px}
+.seq-steps::-webkit-scrollbar-thumb{background:var(--border)}
+.seq-step{flex-shrink:0;width:110px;padding:8px 6px;background:var(--bezel-lo);border:2px outset #3a3a30;display:flex;flex-direction:column;gap:4px;position:relative;transition:all 0.15s}
+.seq-step.active{border-color:var(--crt-green);box-shadow:0 0 10px #40ff8030,inset 0 0 12px #40ff8010;background:#1a2418}
+.seq-step .step-num{font-family:'VT323',monospace;font-size:0.85rem;color:var(--text-muted);text-align:center}
+.seq-step.active .step-num{color:var(--crt-green);text-shadow:0 0 4px #40ff8060}
+.seq-step select{font-size:0.7rem;padding:3px 4px;width:100%}
+.seq-step .step-label{font-size:0.6rem;color:var(--text-muted);text-align:center;font-family:'Share Tech Mono',monospace}
+.seq-step .remove-step{position:absolute;top:1px;right:3px;background:none;border:none;color:var(--text-muted);font-size:0.75rem;cursor:pointer;padding:2px;line-height:1;font-family:'VT323',monospace}
+.seq-step .remove-step:hover{color:var(--red)}
+.seq-add{flex-shrink:0;width:40px;min-height:80px;background:var(--bezel-lo);border:2px dashed var(--border);color:var(--text-muted);font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:'VT323',monospace;transition:all 0.12s}
+.seq-add:hover{border-color:var(--crt-green);color:var(--crt-green);background:#1a2418}
+.seq-progress{height:4px;background:var(--bezel-lo);border:1px inset #1a1a18;margin-top:4px;overflow:hidden}
+.seq-progress-bar{height:100%;background:var(--crt-green);box-shadow:0 0 6px #40ff8040;transition:width 0.1s linear;width:0%}
+.seq-presets{display:flex;align-items:center;gap:5px;margin-bottom:10px;flex-wrap:wrap}
+.seq-presets-label{font-family:'Share Tech Mono',monospace;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-right:2px}
+.preset-slot{position:relative;padding:4px 9px;border:2px outset #444438;background:linear-gradient(180deg,#3a3a30,#2a2a24);color:var(--text-dim);cursor:pointer;font-family:'VT323',monospace;font-size:0.95rem;transition:all 0.1s;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.preset-slot:hover{background:linear-gradient(180deg,#444438,#3a3a30);color:var(--text)}
+.preset-slot:active{border-style:inset;transform:translateY(1px)}
+.preset-slot.active{border-color:var(--crt-green);color:var(--crt-green);text-shadow:0 0 6px #40ff8050;box-shadow:0 0 6px #40ff8020}
+.preset-slot.empty{color:var(--text-muted);border-style:dashed outset}
+.preset-actions{display:flex;gap:4px;margin-left:4px}
+.preset-act-btn{padding:3px 7px;border:2px outset #444438;background:linear-gradient(180deg,#3a3a30,#2a2a24);color:var(--text-dim);cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:0.62rem;transition:all 0.1s;text-transform:uppercase;letter-spacing:0.5px}
+.preset-act-btn:hover{background:linear-gradient(180deg,#444438,#3a3a30);color:var(--text)}
+.preset-act-btn:active{border-style:inset;transform:translateY(1px)}
+.preset-act-btn.save{color:var(--crt-green)}.preset-act-btn.save:hover{background:linear-gradient(180deg,#1a3020,#142818);border-color:#40ff8060}
+.preset-act-btn.del{color:var(--red)}.preset-act-btn.del:hover{background:linear-gradient(180deg,#301818,#281414);border-color:#e0303060}
+.preset-act-btn.exp{color:var(--purple)}.preset-act-btn.exp:hover{background:linear-gradient(180deg,#201830,#1a1428);border-color:#9060c060}
+.preset-act-btn.imp{color:var(--crt-amber)}.preset-act-btn.imp:hover{background:linear-gradient(180deg,#302818,#281e14);border-color:#ffc04060}
+.preset-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:6px 16px;background:linear-gradient(180deg,#3a3a30,#2a2a24);border:2px outset #555548;color:var(--crt-green);font-family:'VT323',monospace;font-size:1rem;text-shadow:0 0 4px #40ff8040;opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:999}
+.preset-toast.show{opacity:1}
+.seq-info{display:flex;gap:12px;margin-top:6px;font-family:'Share Tech Mono',monospace;font-size:0.68rem;color:var(--text-muted)}
+.seq-info span{display:flex;align-items:center;gap:4px}
+.seq-info .val{color:var(--crt-green);font-family:'VT323',monospace;font-size:0.9rem;text-shadow:0 0 3px #40ff8030}
+
+/* ── MAIN GRID ── */
+.main{padding:14px 20px;display:flex;flex-direction:column;gap:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.section{background:linear-gradient(180deg,#2a2a24,#222220);border:2px outset #444438;overflow:hidden;box-shadow:inset 0 1px 0 #3a3a3040}
+.section-header{padding:7px 12px;border-bottom:2px groove #3a3a30;display:flex;align-items:center;gap:8px;background:linear-gradient(180deg,#333328,#2a2a24)}
+.section-header .dot{width:6px;height:6px;border-radius:50%;border:1px solid #0a0a08;box-shadow:0 0 4px currentColor}
+.section-title{font-family:'Share Tech Mono',monospace;font-size:0.7rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-dim)}
+.section-body{padding:8px;display:flex;flex-wrap:wrap;gap:5px}
+.midi-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 5px 7px;border:2px outset #555548;background:linear-gradient(180deg,#404034,#2e2e26);cursor:pointer;transition:all 0.08s;user-select:none;min-width:62px;flex:1;box-shadow:0 2px 4px #00000040}
+.midi-btn:hover{background:linear-gradient(180deg,#4a4a3e,#383830);border-color:#666658}
+.midi-btn:active{border-style:inset;transform:translateY(1px);box-shadow:none}
+.midi-btn.flash{animation:btnFlash 0.25s ease}
+.btn-label{font-size:0.76rem;font-weight:600;text-align:center;line-height:1.2;color:var(--text);font-family:'Chakra Petch',sans-serif}
+.btn-note{font-family:'VT323',monospace;font-size:0.8rem;color:var(--text-muted);margin-top:2px}
+.midi-btn[data-group="transition"]{border-bottom:3px solid var(--amber)}.midi-btn[data-group="transition"].flash{box-shadow:0 0 16px var(--amber-glow)}
+.midi-btn[data-group="sub"]{border-bottom:3px solid var(--blue)}.midi-btn[data-group="sub"].flash{box-shadow:0 0 16px var(--blue-glow)}
+.midi-btn[data-group="preview"]{border-bottom:3px solid var(--green)}.midi-btn[data-group="preview"].flash{box-shadow:0 0 16px var(--green-glow)}
+.midi-btn[data-group="take"]{border-bottom:3px solid var(--take-red);background:linear-gradient(180deg,#402020,#301818)}.midi-btn[data-group="take"].flash{box-shadow:0 0 20px var(--take-glow)}
+.midi-btn[data-group="take"] .btn-label{color:var(--red);font-weight:700;font-size:0.9rem;text-shadow:0 0 6px #e0303040}
+.midi-btn[data-group="main"]{border-bottom:3px solid var(--cyan)}.midi-btn[data-group="main"].flash{box-shadow:0 0 16px var(--cyan-glow)}
+.midi-btn[data-group="color"]{border-bottom:3px solid var(--purple)}.midi-btn[data-group="color"].flash{box-shadow:0 0 16px var(--purple-glow)}
+.midi-btn[data-group="speed"]{border-bottom:3px solid var(--pink)}.midi-btn[data-group="speed"].flash{box-shadow:0 0 16px var(--pink-glow)}
+@keyframes btnFlash{0%{filter:brightness(1)}25%{filter:brightness(1.6) saturate(1.5)}100%{filter:brightness(1)}}
+
+/* ── LOG ── */
+.log-section{background:linear-gradient(180deg,#2a2a24,#222220);border:2px outset #444438;overflow:hidden}
+.log-header{padding:7px 12px;border-bottom:2px groove #3a3a30;background:linear-gradient(180deg,#333328,#2a2a24);display:flex;align-items:center;gap:8px}
+.log-body{padding:4px 0;max-height:200px;overflow-y:auto;font-family:'VT323',monospace;font-size:0.95rem;background:#0a0c08}
+.log-entry{display:grid;grid-template-columns:72px 48px 36px 1fr;gap:6px;padding:3px 12px;color:var(--crt-green);border-bottom:1px solid #1a2018;animation:logIn 0.2s;text-shadow:0 0 3px #40ff8020}
+.log-entry:first-child{text-shadow:0 0 5px #40ff8040}
+.log-time{color:#308050}.log-note{color:var(--crt-amber)}.log-num{color:#308050}.log-cmd{color:var(--crt-green)}
+.log-empty{padding:16px;text-align:center;color:#305030;font-family:'VT323',monospace;font-size:1rem}
+@keyframes logIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+.log-body::-webkit-scrollbar{width:5px}.log-body::-webkit-scrollbar-track{background:#0a0c08}.log-body::-webkit-scrollbar-thumb{background:#1a3020}
+
+/* ── PERFORMANCE TAB ── */
+.perf-container{padding:14px 20px;display:flex;flex-direction:column;gap:14px}
+.perf-section{background:linear-gradient(180deg,#2a2a24,#222220);border:2px outset #444438;overflow:hidden}
+.perf-section-header{padding:8px 14px;border-bottom:2px groove #3a3a30;background:linear-gradient(180deg,#333328,#2a2a24);display:flex;align-items:center;justify-content:space-between}
+.perf-section-title{font-family:'VT323',monospace;font-size:1.1rem;text-transform:uppercase;letter-spacing:2px;color:var(--crt-amber);text-shadow:0 0 6px #ffc04030}
+.perf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;padding:10px}
+.perf-preset-btn{padding:14px 8px;border:2px outset #555548;background:linear-gradient(180deg,#404034,#2e2e26);cursor:pointer;text-align:center;transition:all 0.1s;position:relative}
+.perf-preset-btn:hover{background:linear-gradient(180deg,#4a4a3e,#383830)}
+.perf-preset-btn:active{border-style:inset;transform:translateY(1px)}
+.perf-preset-btn.active{border-color:var(--crt-green);box-shadow:0 0 12px #40ff8030}
+.perf-preset-btn .p-name{font-family:'VT323',monospace;font-size:1.1rem;color:var(--crt-green);text-shadow:0 0 4px #40ff8030}
+.perf-preset-btn .p-idx{font-family:'Share Tech Mono',monospace;font-size:0.6rem;color:var(--text-muted);position:absolute;top:3px;left:6px}
+.perf-preset-btn .p-steps{font-family:'Share Tech Mono',monospace;font-size:0.58rem;color:var(--text-muted);margin-top:2px}
+.perf-preset-btn.empty .p-name{color:var(--text-muted);font-size:0.9rem}
+.perf-preset-btn .p-midi{font-family:'Share Tech Mono',monospace;font-size:0.55rem;color:var(--amber);position:absolute;top:3px;right:6px}
+
+.perf-trans-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:5px;padding:10px}
+.perf-trans-btn{padding:10px 4px;border:2px outset #555548;background:linear-gradient(180deg,#404034,#2e2e26);cursor:pointer;text-align:center;transition:all 0.08s;font-family:'Chakra Petch',sans-serif;font-size:0.74rem;font-weight:600;color:var(--text)}
+.perf-trans-btn:hover{background:linear-gradient(180deg,#4a4a3e,#383830)}
+.perf-trans-btn:active{border-style:inset;transform:translateY(1px)}
+.perf-trans-btn.flash{animation:btnFlash 0.25s ease}
+.perf-trans-btn[data-color="amber"]{border-bottom:3px solid var(--amber)}
+.perf-trans-btn[data-color="red"]{border-bottom:3px solid var(--take-red);color:var(--red);font-weight:700}
+.perf-trans-btn[data-color="cyan"]{border-bottom:3px solid var(--cyan)}
+.perf-trans-btn[data-color="green"]{border-bottom:3px solid var(--green)}
+
+/* MIDI IN config */
+.midi-in-row{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid #2a2a24;flex-wrap:wrap}
+.midi-in-row .ctrl-label{font-size:0.62rem}
+
+/* Phone link */
+.phone-link{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid #2a2a24}
+.phone-link span{font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:var(--text-muted)}
+.phone-link .link-text{font-family:'VT323',monospace;font-size:0.9rem;color:var(--crt-amber);text-shadow:0 0 4px #ffc04030;word-break:break-all}
+
+@media(max-width:600px){
+  .header{flex-direction:column;align-items:flex-start}
+  .main,.perf-container{padding:10px}
+  .grid{grid-template-columns:1fr}
+  .midi-btn{min-width:54px;padding:7px 3px 5px}
+  .diag-panel,.seq-panel{margin-left:10px;margin-right:10px}
+  .seq-step{width:96px}
+  .perf-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">SE-500 <span>MIDI</span></div>
+      <div class="status-pill"><div class="status-dot" id="statusDot"></div><span id="statusText">No device</span></div>
+    </div>
+    <div class="header-right">
+      <div class="ctrl-group"><span class="ctrl-label">Output</span><select id="deviceSelect"><option value="">— select —</option></select></div>
+      <div class="ctrl-group"><span class="ctrl-label">Ch</span><select id="channelSelect"></select></div>
+      <div class="ctrl-group"><span class="ctrl-label">Off delay</span>
+        <select id="noteOffDelay"><option value="50">50ms</option><option value="100" selected>100ms</option><option value="200">200ms</option><option value="500">500ms</option></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="program">Program</button>
+    <button class="tab-btn" data-tab="performance">Performance</button>
+  </div>
+
+  <div id="errorBanner" class="error-banner" style="display:none"><h2>Web MIDI Not Supported</h2><p>Use Chrome, Edge, or Opera over HTTPS or localhost.</p></div>
+
+  <!-- ═══ PROGRAM TAB ═══ -->
+  <div class="tab-content active" id="tab-program">
+    <div class="diag-panel" id="diagPanel"><details><summary>Diagnostics</summary>
+      <div class="diag-grid" id="diagGrid" style="margin-top:10px"></div>
+      <div class="diag-actions">
+        <button class="action-btn" id="btnOpenPort">Open Port</button>
+        <button class="action-btn" id="btnTestNote">Test TAKE (3 methods)</button>
+        <button class="action-btn" id="btnScanAll">Scan All 16 Channels</button>
+        <button class="action-btn" id="btnRawSend">Send Raw Hex</button>
+      </div>
+      <div class="diag-log" id="diagLog">Diagnostics ready.
+</div>
+    </details></div>
+
+    <div class="seq-panel" id="seqPanel">
+      <div class="seq-header">
+        <div class="seq-title">Loop Sequencer</div>
+        <div class="seq-controls">
+          <div class="ctrl-group"><span class="ctrl-label">Interval</span><input type="number" id="seqInterval" value="2000" min="100" max="60000" step="100"><span class="ctrl-label">ms</span></div>
+          <div class="ctrl-group"><span class="ctrl-label">BPM</span><input type="number" id="seqBpm" value="30" min="1" max="600" step="1"></div>
+          <div class="seq-transport"><button class="t-btn" id="seqPlay" title="Play / Pause">&#9654;</button><button class="t-btn" id="seqStop" title="Stop &amp; reset">&#9632;</button></div>
+        </div>
+      </div>
+      <div class="seq-presets" id="presetBar"></div>
+      <div class="seq-steps" id="seqSteps"><button class="seq-add" id="seqAdd" title="Add step">+</button></div>
+      <div class="seq-progress"><div class="seq-progress-bar" id="seqProgressBar"></div></div>
+      <div class="seq-info"><span>Step: <span class="val" id="seqCurStep">—</span></span><span>Loop: <span class="val" id="seqLoopCount">0</span></span><span>Status: <span class="val" id="seqStatus">Stopped</span></span></div>
+    </div>
+
+    <div class="main" id="mainContent">
+      <div class="grid" id="buttonGrid"></div>
+      <div class="log-section"><div class="log-header"><div class="dot" style="background:var(--green)"></div><div class="section-title">Activity Log</div></div><div class="log-body" id="logBody"><div class="log-empty">No messages sent yet</div></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ PERFORMANCE TAB ═══ -->
+  <div class="tab-content" id="tab-performance">
+    <div class="perf-container">
+      <!-- Preset Bank -->
+      <div class="perf-section">
+        <div class="perf-section-header">
+          <span class="perf-section-title">Preset Bank</span>
+          <span style="font-family:'Share Tech Mono',monospace;font-size:0.62rem;color:var(--text-muted)">CLICK TO LOAD &amp; PLAY</span>
+        </div>
+        <div class="perf-grid" id="perfPresetGrid"></div>
+        <div class="midi-in-row">
+          <span class="ctrl-label">MIDI IN</span>
+          <select id="midiInSelect"><option value="">— none —</option></select>
+          <span class="ctrl-label">Map: Note 0-7 → Preset 1-8</span>
+          <span class="ctrl-label" id="midiInStatus" style="color:var(--text-muted)">Inactive</span>
+        </div>
+      </div>
+
+      <!-- Transition Bank -->
+      <div class="perf-section">
+        <div class="perf-section-header"><span class="perf-section-title">Transitions &amp; Sources</span></div>
+        <div class="perf-trans-grid" id="perfTransGrid"></div>
+      </div>
+
+      <!-- Phone remote -->
+      <div class="perf-section">
+        <div class="perf-section-header"><span class="perf-section-title">Phone Remote</span></div>
+        <div class="phone-link">
+          <span>Run: <b>node server.js</b> — open this page at the server URL. On your phone, open the /se500-phone-remote.html URL shown in the terminal.</span>
+        </div>
+        <div class="phone-link">
+          <span>Status:</span>
+          <span class="link-text" id="phoneStatus">Waiting for connection...</span>
+        </div>
+      </div>
+
+      <!-- Live log -->
+      <div class="log-section"><div class="log-header"><div class="dot" style="background:var(--green)"></div><div class="section-title">Performance Log</div></div><div class="log-body" id="perfLogBody"><div class="log-empty">No messages sent yet</div></div></div>
+    </div>
+  </div>
+
+  <div class="preset-toast" id="presetToast"></div>
+  <input type="file" id="presetFileInput" accept=".json" style="display:none">
+</div>
+
+<script>
+// ═══ COMMANDS ═══
+const COMMANDS=[
+  {note:48,label:"Fade",group:"transition"},{note:49,label:"Wipe 1",group:"transition"},
+  {note:50,label:"Wipe 2",group:"transition"},{note:51,label:"Wipe 3",group:"transition"},
+  {note:52,label:"Wipe 4",group:"transition"},{note:53,label:"Wipe 5",group:"transition"},
+  {note:54,label:"Wipe 6",group:"transition"},{note:55,label:"Wipe 7",group:"transition"},
+  {note:56,label:"Wipe 8",group:"transition"},{note:57,label:"Wipe 9",group:"transition"},
+  {note:58,label:"Wipe 10",group:"transition"},{note:59,label:"Wipe 11",group:"transition"},
+  {note:60,label:"SUB A",group:"sub"},{note:61,label:"QUAD",group:"sub"},
+  {note:62,label:"SUB B",group:"sub"},{note:63,label:"SPLIT",group:"sub"},
+  {note:64,label:"SUB C",group:"sub"},{note:65,label:"SUB D",group:"sub"},
+  {note:66,label:"PIP",group:"sub"},{note:67,label:"SUB BG",group:"sub"},
+  {note:69,label:"Preview",group:"preview"},{note:68,label:"Freeze",group:"preview"},
+  {note:71,label:"TAKE",group:"take"},
+  {note:72,label:"MAIN A",group:"main"},{note:74,label:"MAIN B",group:"main"},
+  {note:76,label:"MAIN C",group:"main"},{note:77,label:"MAIN D",group:"main"},
+  {note:79,label:"MAIN BG",group:"main"},
+  {note:73,label:"BG Color",group:"color"},{note:75,label:"Border",group:"color"},
+  {note:78,label:"Speed 1",group:"speed"},{note:80,label:"Speed 2",group:"speed"},
+  {note:82,label:"Speed 3",group:"speed"},{note:81,label:"Chg Speed",group:"speed"},
+];
+const CMD_BY_NOTE={};COMMANDS.forEach(c=>{CMD_BY_NOTE[c.note]=c});
+const SEQ_GROUPS=[
+  {label:'— Source —',cmds:[72,74,76,77,79]},
+  {label:'— Transition —',cmds:[71,48,49,50,51,52,53,54,55,56,57,58,59]},
+  {label:'— SUB / Layout —',cmds:[60,61,62,63,64,65,66,67]},
+  {label:'— Preview / Freeze —',cmds:[69,68]},
+  {label:'— Color / Border —',cmds:[73,75]},
+  {label:'— Speed —',cmds:[78,80,82,81]},
+];
+const SECTIONS=[
+  {id:"transition",title:"Transitions",dotColor:"var(--amber)"},
+  {id:"sub",title:"SUB / Layout",dotColor:"var(--blue)"},
+  {id:"preview",title:"Preview & Freeze",dotColor:"var(--green)"},
+  {id:"take",title:"Take",dotColor:"var(--take-red)"},
+  {id:"main",title:"MAIN Inputs",dotColor:"var(--cyan)"},
+  {id:"color",title:"Colors & Border",dotColor:"var(--purple)"},
+  {id:"speed",title:"Speed",dotColor:"var(--pink)"},
+];
+const NOTE_NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function noteName(n){return NOTE_NAMES[n%12]+Math.floor(n/12-1)}
+function hex(b){return '0x'+b.toString(16).toUpperCase().padStart(2,'0')}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+
+// ═══ TABS ═══
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='performance')renderPerfTab();
+  });
+});
+
+// ═══ STATE ═══
+let midiAccess=null,selectedOutput=null,selectedMidiIn=null,channel=1;
+const logEntries=[];
+const diagLogEl=document.getElementById('diagLog');
+function dlog(msg){const ts=new Date().toTimeString().slice(0,8);diagLogEl.textContent+='['+ts+'] '+msg+'\n';diagLogEl.scrollTop=diagLogEl.scrollHeight}
+
+// ═══ CHANNEL SELECTOR ═══
+const channelSelect=document.getElementById('channelSelect');
+for(let i=1;i<=16;i++){const o=document.createElement('option');o.value=i;o.textContent=i;channelSelect.appendChild(o)}
+channelSelect.addEventListener('change',e=>{channel=parseInt(e.target.value)});
+
+// ═══ BUILD BUTTON GRID ═══
+const grid=document.getElementById('buttonGrid');
+SECTIONS.forEach(sec=>{
+  const cmds=COMMANDS.filter(c=>c.group===sec.id);if(!cmds.length)return;
+  const div=document.createElement('div');div.className='section';
+  div.innerHTML='<div class="section-header"><div class="dot" style="background:'+sec.dotColor+'"></div><div class="section-title">'+sec.title+'</div></div><div class="section-body"></div>';
+  grid.appendChild(div);
+  const body=div.querySelector('.section-body');
+  cmds.forEach(cmd=>{
+    const btn=document.createElement('button');btn.className='midi-btn';btn.dataset.group=cmd.group;
+    btn.innerHTML='<span class="btn-label">'+cmd.label+'</span><span class="btn-note">'+noteName(cmd.note)+' · '+cmd.note+'</span>';
+    btn.addEventListener('click',()=>sendNote(cmd,btn));body.appendChild(btn);
+  });
+});
+
+// ═══ CORE MIDI SEND ═══
+function sendRawBytes(bytes,label){
+  if(!selectedOutput){dlog('ERROR: No output');return false}
+  try{selectedOutput.send(bytes);dlog('SENT '+bytes.map(hex).join(' ')+'  ('+label+')');return true}
+  catch(err){dlog('SEND ERROR: '+err.message);return false}
+}
+function fireCommand(noteNum){
+  if(!selectedOutput)return;
+  const ch=channel-1,vel=100,delay=parseInt(document.getElementById('noteOffDelay').value);
+  sendRawBytes([0x90+ch,noteNum,vel],'NoteOn ch'+channel+' '+noteName(noteNum));
+  setTimeout(()=>{sendRawBytes([0x80+ch,noteNum,0],'NoteOff ch'+channel+' '+noteName(noteNum))},delay);
+  const cmd=CMD_BY_NOTE[noteNum];
+  addLog(noteName(noteNum),noteNum,(cmd?cmd.label:'?')+' [ch'+channel+']');
+}
+function sendNote(cmd,btn){
+  if(!selectedOutput){addLog('—','—','No device');return}
+  fireCommand(cmd.note);
+  btn.classList.remove('flash');void btn.offsetWidth;btn.classList.add('flash');
+  setTimeout(()=>btn.classList.remove('flash'),300);
+}
+
+// ═══ ACTIVITY LOG ═══
+function addLog(note,num,label){
+  logEntries.unshift({ts:new Date().toTimeString().slice(0,8),note,num,label});
+  if(logEntries.length>10)logEntries.pop();
+  renderLog();renderPerfLog();
+}
+function renderLog(){
+  const el=document.getElementById('logBody');
+  if(!logEntries.length){el.innerHTML='<div class="log-empty">No messages sent yet</div>';return}
+  el.innerHTML=logEntries.map(e=>'<div class="log-entry"><span class="log-time">'+e.ts+'</span><span class="log-note">'+e.note+'</span><span class="log-num">'+e.num+'</span><span class="log-cmd">'+e.label+'</span></div>').join('');
+}
+function renderPerfLog(){
+  const el=document.getElementById('perfLogBody');if(!el)return;
+  if(!logEntries.length){el.innerHTML='<div class="log-empty">No messages sent yet</div>';return}
+  el.innerHTML=logEntries.map(e=>'<div class="log-entry"><span class="log-time">'+e.ts+'</span><span class="log-note">'+e.note+'</span><span class="log-num">'+e.num+'</span><span class="log-cmd">'+e.label+'</span></div>').join('');
+}
+
+// ═══ DIAGNOSTICS ═══
+function updateDiag(){
+  const g=document.getElementById('diagGrid');const items=[];
+  items.push({label:'Web MIDI API',value:midiAccess?'Available':'N/A',status:midiAccess?'ok':'fail'});
+  const oc=midiAccess?midiAccess.outputs.size:0;items.push({label:'Outputs',value:String(oc),status:oc>0?'ok':'fail'});
+  const ic=midiAccess?midiAccess.inputs.size:0;items.push({label:'Inputs',value:String(ic),status:ic>0?'ok':'warn'});
+  if(selectedOutput){items.push({label:'Output',value:selectedOutput.name||'?',status:'ok'});items.push({label:'State',value:selectedOutput.state||'?',status:selectedOutput.state==='connected'?'ok':'warn'});items.push({label:'Connection',value:selectedOutput.connection||'?',status:selectedOutput.connection==='open'?'ok':'warn'})}
+  else{items.push({label:'Output',value:'None',status:'fail'})}
+  g.innerHTML=items.map(i=>'<div class="diag-item"><span class="label">'+i.label+'</span><span class="value '+i.status+'">'+i.value+'</span></div>').join('');
+}
+document.getElementById('btnOpenPort').addEventListener('click',async()=>{if(!selectedOutput){dlog('No output');return}dlog('Opening...');try{await selectedOutput.open();dlog('Opened.');updateDiag()}catch(e){dlog('FAILED: '+e.message)}});
+document.getElementById('btnTestNote').addEventListener('click',async()=>{if(!selectedOutput){dlog('No output');return}if(selectedOutput.connection!=='open'){try{await selectedOutput.open()}catch(e){return}}dlog('=== TEST ===');sendRawBytes([0x90,71,100],'NoteOn');await sleep(200);sendRawBytes([0x80,71,0],'NoteOff');await sleep(500);sendRawBytes([0x90,71,127],'vel127');await sleep(200);sendRawBytes([0x90,71,0],'vel0 off');dlog('=== DONE ===');addLog('B5',71,'TEST')});
+document.getElementById('btnScanAll').addEventListener('click',async function(){if(!selectedOutput)return;const b=this;b.disabled=true;b.textContent='Scanning...';if(selectedOutput.connection!=='open'){try{await selectedOutput.open()}catch(e){b.disabled=false;b.textContent='Scan All 16 Channels';return}}for(let ch=0;ch<16;ch++){sendRawBytes([0x90+ch,71,127],'ch'+(ch+1));await sleep(200);sendRawBytes([0x80+ch,71,0],'off');await sleep(400)}b.disabled=false;b.textContent='Scan All 16 Channels'});
+document.getElementById('btnRawSend').addEventListener('click',()=>{const input=prompt('Hex bytes (e.g. 90 47 64):');if(!input)return;try{const bytes=input.trim().split(/\s+/).map(s=>parseInt(s,16));if(bytes.some(isNaN))return;sendRawBytes(bytes,'Raw');addLog('RAW','—',bytes.map(hex).join(' '))}catch(e){}});
+
+// ═══ SEQUENCER ═══
+let seqSteps=[],seqPlaying=false,seqTimerId=null,seqStepIdx=0,seqLoops=0,seqProgressTimer=null,seqStepStartTime=0,seqIdCounter=0;
+function seqInit(){seqSteps=[{noteNum:72,id:seqIdCounter++},{noteNum:71,id:seqIdCounter++},{noteNum:74,id:seqIdCounter++},{noteNum:71,id:seqIdCounter++}];seqRender()}
+function buildCmdSelect(sel){let h='<select class="seq-cmd-select">';SEQ_GROUPS.forEach(g=>{h+='<optgroup label="'+g.label+'">';g.cmds.forEach(n=>{const c=CMD_BY_NOTE[n];if(!c)return;h+='<option value="'+n+'"'+(n===sel?' selected':'')+'>'+c.label+'</option>'});h+='</optgroup>'});return h+'</select>'}
+function seqRender(){const c=document.getElementById('seqSteps');const ab=document.getElementById('seqAdd');c.innerHTML='';
+  seqSteps.forEach((step,i)=>{const div=document.createElement('div');div.className='seq-step'+(i===seqStepIdx&&seqPlaying?' active':'');
+    div.innerHTML='<div class="step-num">'+(i+1)+'</div>'+buildCmdSelect(step.noteNum)+'<div class="step-label">'+noteName(step.noteNum)+' · '+step.noteNum+'</div><button class="remove-step">&times;</button>';
+    div.querySelector('.seq-cmd-select').addEventListener('change',function(){seqSteps[i].noteNum=parseInt(this.value);div.querySelector('.step-label').textContent=noteName(seqSteps[i].noteNum)+' · '+seqSteps[i].noteNum});
+    div.querySelector('.remove-step').addEventListener('click',()=>{if(seqSteps.length<=1)return;seqSteps.splice(i,1);if(seqStepIdx>=seqSteps.length)seqStepIdx=0;seqRender()});
+    c.appendChild(div)});c.appendChild(ab)}
+document.getElementById('seqAdd').addEventListener('click',()=>{seqSteps.push({noteNum:71,id:seqIdCounter++});seqRender();const c=document.getElementById('seqSteps');c.scrollLeft=c.scrollWidth});
+const seqIntervalInput=document.getElementById('seqInterval'),seqBpmInput=document.getElementById('seqBpm');
+let syncLock=false;
+seqIntervalInput.addEventListener('input',()=>{if(syncLock)return;syncLock=true;seqBpmInput.value=Math.round(60000/(parseInt(seqIntervalInput.value)||2000));syncLock=false});
+seqBpmInput.addEventListener('input',()=>{if(syncLock)return;syncLock=true;seqIntervalInput.value=Math.round(60000/(parseInt(seqBpmInput.value)||30));syncLock=false});
+function getInterval(){return Math.max(100,parseInt(seqIntervalInput.value)||2000)}
+document.getElementById('seqPlay').addEventListener('click',()=>{if(seqPlaying)seqPause();else seqStart()});
+document.getElementById('seqStop').addEventListener('click',seqStopReset);
+function seqStart(){
+  if(!seqSteps.length)return;
+  seqPlaying=true;
+  document.getElementById('seqPlay').innerHTML='&#10074;&#10074;';
+  document.getElementById('seqPlay').classList.add('playing');
+  document.getElementById('seqStatus').textContent='Playing';
+  broadcastState();
+  seqTick();
+}
+function seqPause(){
+  seqPlaying=false;
+  clearTimeout(seqTimerId);
+  cancelAnimationFrame(seqProgressTimer);
+  document.getElementById('seqPlay').innerHTML='&#9654;';
+  document.getElementById('seqPlay').classList.remove('playing');
+  document.getElementById('seqStatus').textContent='Paused';
+  document.getElementById('seqProgressBar').style.width='0%';
+  broadcastState();
+}
+function seqStopReset(){
+  seqPlaying=false;
+  clearTimeout(seqTimerId);
+  cancelAnimationFrame(seqProgressTimer);
+  seqStepIdx=0;seqLoops=0;
+  document.getElementById('seqPlay').innerHTML='&#9654;';
+  document.getElementById('seqPlay').classList.remove('playing');
+  document.getElementById('seqStatus').textContent='Stopped';
+  document.getElementById('seqCurStep').textContent='—';
+  document.getElementById('seqLoopCount').textContent='0';
+  document.getElementById('seqProgressBar').style.width='0%';
+  seqRender();
+  broadcastState();
+}
+function seqTick(){
+  if(!seqPlaying||!seqSteps.length)return;
+  const step=seqSteps[seqStepIdx];
+  fireCommand(step.noteNum);
+  dlog('SEQ '+(seqStepIdx+1)+'/'+seqSteps.length+': '+(CMD_BY_NOTE[step.noteNum]?.label||'?'));
+  
+  document.getElementById('seqCurStep').textContent=(seqStepIdx+1)+'/'+seqSteps.length;
+  document.querySelectorAll('.seq-step').forEach((el,i)=>el.classList.toggle('active',i===seqStepIdx));
+  const ae=document.querySelector('.seq-step.active');if(ae)ae.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+  
+  const interval=getInterval();seqStepStartTime=performance.now();cancelAnimationFrame(seqProgressTimer);
+  (function ap(){const p=Math.min(100,(performance.now()-seqStepStartTime)/interval*100);document.getElementById('seqProgressBar').style.width=p+'%';if(p<100&&seqPlaying)seqProgressTimer=requestAnimationFrame(ap)})();
+  
+  seqStepIdx++;if(seqStepIdx>=seqSteps.length){seqStepIdx=0;seqLoops++;document.getElementById('seqLoopCount').textContent=seqLoops}
+  
+  // Update state for remote if needed (can be noisy, but keeps active preset highlight in sync)
+  // Only broadcast if the active step is part of the state we track (activePreset)
+  // Actually, seqStepIdx doesn't map directly to activePreset unless we are in a preset loop.
+  // The phone only highlights the preset itself, not the step.
+  
+  seqTimerId=setTimeout(seqTick,interval);
+}
+seqInit();
+
+// ═══ PRESETS ═══
+const PRESET_KEY='se500_seq_presets',ACTIVE_KEY='se500_seq_active',NUM_SLOTS=8;
+let presets=[],activePreset=-1;
+function loadPresets(){try{const r=localStorage.getItem(PRESET_KEY);presets=r?JSON.parse(r):new Array(NUM_SLOTS).fill(null)}catch(e){presets=new Array(NUM_SLOTS).fill(null)}while(presets.length<NUM_SLOTS)presets.push(null);presets.length=NUM_SLOTS;try{activePreset=parseInt(localStorage.getItem(ACTIVE_KEY))||-1}catch(e){activePreset=-1}}
+function savePresets(){try{localStorage.setItem(PRESET_KEY,JSON.stringify(presets));localStorage.setItem(ACTIVE_KEY,String(activePreset))}catch(e){}}
+function showToast(m){const t=document.getElementById('presetToast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1800)}
+function presetSaveTo(i){const iv=parseInt(seqIntervalInput.value)||2000;const nm=presets[i]&&presets[i].name?presets[i].name:'Preset '+(i+1);presets[i]={name:nm,steps:seqSteps.map(s=>s.noteNum),interval:iv,bpm:parseInt(seqBpmInput.value)||30};activePreset=i;savePresets();renderPresetBar();renderPerfTab();showToast('Saved to '+nm);broadcastState()}
+function presetLoadFrom(i){const p=presets[i];if(!p)return;seqStopReset();seqSteps=p.steps.map(n=>({noteNum:n,id:seqIdCounter++}));seqIntervalInput.value=p.interval||2000;seqBpmInput.value=p.bpm||Math.round(60000/(p.interval||2000));activePreset=i;savePresets();seqRender();renderPresetBar();renderPerfTab();showToast('Loaded: '+p.name);broadcastState()}
+function presetLoadAndPlay(i){const p=presets[i];if(!p)return;seqStopReset();seqSteps=p.steps.map(n=>({noteNum:n,id:seqIdCounter++}));seqIntervalInput.value=p.interval||2000;seqBpmInput.value=p.bpm||Math.round(60000/(p.interval||2000));activePreset=i;savePresets();seqRender();renderPresetBar();renderPerfTab();seqStart();showToast('Playing: '+p.name);broadcastState()}
+function presetRename(i){const p=presets[i];if(!p)return;const n=prompt('Rename:',p.name);if(n===null)return;p.name=n.trim()||'Preset '+(i+1);savePresets();renderPresetBar();renderPerfTab();broadcastState()}
+function presetDelete(i){if(!presets[i])return;if(!confirm('Delete "'+presets[i].name+'"?'))return;presets[i]=null;if(activePreset===i)activePreset=-1;savePresets();renderPresetBar();renderPerfTab();broadcastState()}
+function presetExportAll(){const d={version:1,presets};const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='se500-presets.json';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);showToast('Exported')}
+document.getElementById('presetFileInput').addEventListener('change',function(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=function(ev){try{const d=JSON.parse(ev.target.result);if(d.presets){let n=0;d.presets.forEach((p,i)=>{if(!p)return;let t=i<NUM_SLOTS&&!presets[i]?i:presets.findIndex(x=>x===null);if(t===-1)t=NUM_SLOTS-1;presets[t]=p;n++});savePresets();renderPresetBar();renderPerfTab();broadcastState();showToast('Imported '+n)}else showToast('Invalid')}catch(e){showToast('Error')}};r.readAsText(f);this.value=''});
+function renderPresetBar(){
+  const bar=document.getElementById('presetBar');let h='<span class="seq-presets-label">Presets</span>';
+  for(let i=0;i<NUM_SLOTS;i++){const p=presets[i];h+='<button class="preset-slot'+(i===activePreset?' active':'')+(p?'':' empty')+'" data-idx="'+i+'">'+(p?p.name:(i+1))+'</button>'}
+  h+='<span class="preset-actions"><button class="preset-act-btn save" id="presetSaveBtn">Save</button><button class="preset-act-btn del" id="presetDelBtn">Del</button><button class="preset-act-btn exp" id="presetExpBtn">Export</button><button class="preset-act-btn imp" id="presetImpBtn">Import</button></span>';
+  bar.innerHTML=h;
+  bar.querySelectorAll('.preset-slot').forEach(btn=>{const idx=parseInt(btn.dataset.idx);
+    btn.addEventListener('click',()=>{if(presets[idx])presetLoadFrom(idx);else presetSaveTo(idx)});
+    btn.addEventListener('contextmenu',e=>{e.preventDefault();if(presets[idx])presetRename(idx)})});
+  document.getElementById('presetSaveBtn').addEventListener('click',()=>{if(activePreset>=0)presetSaveTo(activePreset);else{let t=presets.findIndex(p=>p===null);if(t===-1)t=0;const n=prompt('Name:','Preset '+(t+1));if(n===null)return;presets[t]={name:n.trim()||'Preset '+(t+1),steps:[],interval:2000,bpm:30};presetSaveTo(t);presets[t].name=n.trim()||'Preset '+(t+1);savePresets();renderPresetBar();broadcastState()}});
+  document.getElementById('presetDelBtn').addEventListener('click',()=>{if(activePreset>=0&&presets[activePreset])presetDelete(activePreset);else showToast('No preset selected')});
+  document.getElementById('presetExpBtn').addEventListener('click',presetExportAll);
+  document.getElementById('presetImpBtn').addEventListener('click',()=>document.getElementById('presetFileInput').click());
+}
+loadPresets();renderPresetBar();
+
+// ═══ PERFORMANCE TAB ═══
+const PERF_TRANSITIONS=[
+  {note:71,label:'TAKE',color:'red'},
+  {note:48,label:'Fade',color:'amber'},
+  {note:49,label:'Wipe 1',color:'amber'},{note:50,label:'Wipe 2',color:'amber'},
+  {note:51,label:'Wipe 3',color:'amber'},{note:52,label:'Wipe 4',color:'amber'},
+  {note:53,label:'Wipe 5',color:'amber'},{note:54,label:'Wipe 6',color:'amber'},
+  {note:55,label:'Wipe 7',color:'amber'},{note:56,label:'Wipe 8',color:'amber'},
+  {note:57,label:'Wipe 9',color:'amber'},{note:58,label:'Wipe 10',color:'amber'},
+  {note:59,label:'Wipe 11',color:'amber'},
+  {note:72,label:'SRC A',color:'cyan'},{note:74,label:'SRC B',color:'cyan'},
+  {note:76,label:'SRC C',color:'cyan'},{note:77,label:'SRC D',color:'cyan'},
+  {note:69,label:'Preview',color:'green'},{note:68,label:'Freeze',color:'green'},
+];
+function renderPerfTab(){
+  // Preset bank
+  const pg=document.getElementById('perfPresetGrid');
+  pg.innerHTML='';
+  for(let i=0;i<NUM_SLOTS;i++){
+    const p=presets[i];const btn=document.createElement('button');
+    btn.className='perf-preset-btn'+(p?'':' empty')+(i===activePreset&&seqPlaying?' active':'');
+    const stepsText=p?p.steps.map(n=>CMD_BY_NOTE[n]?.label||'?').join(' → '):'Empty';
+    btn.innerHTML='<span class="p-idx">'+(i+1)+'</span>'+(p?'<span class="p-midi">N'+(36+i)+'</span>':'')+'<span class="p-name">'+(p?p.name:'—')+'</span><span class="p-steps">'+(p?stepsText.substring(0,40):'')+'</span>';
+    btn.addEventListener('click',()=>{if(p)presetLoadAndPlay(i)});
+    pg.appendChild(btn);
+  }
+  // Transition bank
+  const tg=document.getElementById('perfTransGrid');
+  tg.innerHTML='';
+  PERF_TRANSITIONS.forEach(t=>{
+    const btn=document.createElement('button');btn.className='perf-trans-btn';btn.dataset.color=t.color;
+    btn.textContent=t.label;
+    btn.addEventListener('click',()=>{
+      if(!selectedOutput){showToast('No MIDI device');return}
+      fireCommand(t.note);
+      btn.classList.remove('flash');void btn.offsetWidth;btn.classList.add('flash');
+      setTimeout(()=>btn.classList.remove('flash'),250);
+    });
+    tg.appendChild(btn);
+  });
+}
+renderPerfTab();
+
+// ═══ MIDI IN ═══
+let midiInPort=null;
+document.getElementById('midiInSelect').addEventListener('change',function(){
+  if(midiInPort){midiInPort.onmidimessage=null;midiInPort=null}
+  const id=this.value;
+  if(!id||!midiAccess){document.getElementById('midiInStatus').textContent='Inactive';return}
+  midiInPort=midiAccess.inputs.get(id);
+  if(midiInPort){
+    midiInPort.onmidimessage=handleMidiIn;
+    document.getElementById('midiInStatus').textContent='Listening: '+midiInPort.name;
+    document.getElementById('midiInStatus').style.color='var(--crt-green)';
+    dlog('MIDI IN listening on "'+midiInPort.name+'"');
+  }
+});
+function handleMidiIn(ev){
+  const d=ev.data;if(d.length<3)return;
+  const status=d[0]&0xF0,note=d[1],vel=d[2];
+  if(status===0x90&&vel>0){
+    // Map notes 36-43 (C2-G#2) to preset slots 0-7
+    const slot=note-36;
+    if(slot>=0&&slot<NUM_SLOTS&&presets[slot]){
+      dlog('MIDI IN trigger preset '+(slot+1)+' via note '+note);
+      presetLoadAndPlay(slot);
+    }else{
+      dlog('MIDI IN note '+note+' (no preset mapping)');
+    }
+  }
+}
+
+// ═══ WEBSOCKET (phone remote) ═══
+let phoneWs=null,phoneConnected=false;
+function wsConnect(){
+  const proto=location.protocol==='https:'?'wss:':'ws:';
+  const url=proto+'//'+location.host;
+  phoneWs=new WebSocket(url);
+  phoneWs.onopen=()=>{dlog('WebSocket connected to relay');
+    document.getElementById('phoneStatus').textContent='Server connected — waiting for phone';
+    document.getElementById('phoneStatus').style.color='var(--crt-amber)';
+  };
+  phoneWs.onmessage=ev=>{
+    let msg;try{msg=JSON.parse(ev.data)}catch(e){return}
+    if(msg.type==='phone-hello'){
+      phoneConnected=true;
+      document.getElementById('phoneStatus').textContent='Phone connected';
+      document.getElementById('phoneStatus').style.color='var(--crt-green)';
+      broadcastState();
+    }
+    if(msg.type==='fire-command'){fireCommand(msg.noteNum)}
+    if(msg.type==='load-preset'){if(msg.index>=0&&msg.index<NUM_SLOTS&&presets[msg.index])presetLoadAndPlay(msg.index)}
+    if(msg.type==='stop-seq'){seqStopReset();renderPerfTab()}
+    if(msg.type==='request-state'){broadcastState()}
+  };
+  phoneWs.onclose=()=>{
+    phoneConnected=false;
+    document.getElementById('phoneStatus').textContent='Server offline — retrying...';
+    document.getElementById('phoneStatus').style.color='var(--red)';
+    setTimeout(wsConnect,3000);
+  };
+  phoneWs.onerror=()=>{phoneWs.close()};
+}
+function broadcastState(){
+  if(!phoneWs||phoneWs.readyState!==1)return;
+  phoneWs.send(JSON.stringify({type:'state',presets:presets.map(p=>p?{name:p.name,steps:p.steps.length}:null),activePreset,seqPlaying,transitions:PERF_TRANSITIONS}));
+}
+setInterval(()=>{if(phoneConnected)broadcastState()},3000);
+wsConnect();
+
+// ═══ MIDI INIT ═══
+async function initMIDI(){
+  if(!navigator.requestMIDIAccess){document.getElementById('errorBanner').style.display='block';return}
+  try{
+    midiAccess=await navigator.requestMIDIAccess({sysex:false});
+    dlog('MIDI OK. '+midiAccess.outputs.size+' out, '+midiAccess.inputs.size+' in');
+    midiAccess.outputs.forEach((p,id)=>{dlog('  OUT: "'+p.name+'" '+p.state)});
+    midiAccess.inputs.forEach((p,id)=>{dlog('  IN:  "'+p.name+'" '+p.state)});
+    populateDevices();populateMidiIn();
+    midiAccess.onstatechange=()=>{populateDevices();populateMidiIn();updateDiag()};
+    updateDiag();
+  }catch(err){dlog('DENIED: '+err.message);document.getElementById('errorBanner').style.display='block'}
+}
+function populateDevices(){
+  const sel=document.getElementById('deviceSelect');const prev=sel.value;
+  sel.innerHTML='<option value="">— select —</option>';
+  midiAccess.outputs.forEach((p,id)=>{const o=document.createElement('option');o.value=id;o.textContent=p.name+' ['+p.state+']';sel.appendChild(o)});
+  if(prev&&sel.querySelector('option[value="'+prev+'"]'))sel.value=prev;updateConnection();
+}
+function populateMidiIn(){
+  const sel=document.getElementById('midiInSelect');const prev=sel.value;
+  sel.innerHTML='<option value="">— none —</option>';
+  midiAccess.inputs.forEach((p,id)=>{const o=document.createElement('option');o.value=id;o.textContent=p.name;sel.appendChild(o)});
+  if(prev&&sel.querySelector('option[value="'+prev+'"]'))sel.value=prev;
+}
+document.getElementById('deviceSelect').addEventListener('change',()=>{updateConnection();updateDiag()});
+async function updateConnection(){
+  const id=document.getElementById('deviceSelect').value,dot=document.getElementById('statusDot'),txt=document.getElementById('statusText');
+  if(id&&midiAccess){selectedOutput=midiAccess.outputs.get(id);
+    if(selectedOutput){dot.className='status-dot connected';txt.textContent=selectedOutput.name||'Connected';
+      if(selectedOutput.connection!=='open'){try{await selectedOutput.open();dlog('Opened.')}catch(e){dlog('Failed: '+e.message)}}
+      updateDiag();return}}
+  selectedOutput=null;dot.className='status-dot';txt.textContent='No device';updateDiag();
+}
+initMIDI();
+</script>
+</body>
+</html>
